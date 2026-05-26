@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Task Management App</title>
+
+  <style>
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body{
+      background:#f4f7fb;
+      color:#333;
+      min-height:100vh;
+    }
+
+    .container{
+      width:95%;
+      max-width:1200px;
+      margin:auto;
+      padding:20px;
+    }
+
+    .hidden{
+      display:none;
+    }
+
+    /* HEADER */
+    header{
+      background:#2563eb;
+      color:white;
+      padding:15px 20px;
+      border-radius:10px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      margin-bottom:20px;
+    }
+
+    header h1{
+      font-size:24px;
+    }
+
+    header button{
+      background:white;
+      color:#2563eb;
+      border:none;
+      padding:10px 16px;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:bold;
+    }
+
+    /* AUTH */
+    .auth-box{
+      max-width:400px;
+      background:white;
+      padding:30px;
+      margin:60px auto;
+      border-radius:12px;
+      box-shadow:0 5px 15px rgba(0,0,0,0.1);
+    }
+
+    .auth-box h2{
+      margin-bottom:20px;
+      text-align:center;
+    }
+
+    .auth-box input{
+      width:100%;
+      padding:12px;
+      margin:10px 0;
+      border:1px solid #ccc;
+      border-radius:8px;
+    }
+
+    .auth-box button{
+      width:100%;
+      padding:12px;
+      background:#2563eb;
+      color:white;
+      border:none;
+      border-radius:8px;
+      cursor:pointer;
+      margin-top:10px;
+      font-size:16px;
+    }
+
+    .toggle{
+      margin-top:15px;
+      text-align:center;
+      color:#2563eb;
+      cursor:pointer;
+    }
+
+    /* TASK FORM */
+    .task-form{
+      background:white;
+      padding:20px;
+      border-radius:12px;
+      box-shadow:0 5px 10px rgba(0,0,0,0.05);
+      margin-bottom:20px;
+    }
+
+    .task-form input,
+    .task-form textarea,
+    .task-form select{
+      width:100%;
+      padding:12px;
+      margin:10px 0;
+      border-radius:8px;
+      border:1px solid #ccc;
+    }
+
+    .task-form button{
+      background:#16a34a;
+      color:white;
+      padding:12px 20px;
+      border:none;
+      border-radius:8px;
+      cursor:pointer;
+    }
+
+    /* TASK GRID */
+    .task-grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+      gap:20px;
+    }
+
+    .task-card{
+      background:white;
+      padding:20px;
+      border-radius:12px;
+      box-shadow:0 5px 10px rgba(0,0,0,0.08);
+      position:relative;
+    }
+
+    .task-card h3{
+      margin-bottom:10px;
+    }
+
+    .task-card p{
+      margin-bottom:10px;
+      color:#555;
+    }
+
+    .badge{
+      display:inline-block;
+      padding:5px 10px;
+      border-radius:20px;
+      color:white;
+      font-size:12px;
+      margin-bottom:10px;
+    }
+
+    .pending{
+      background:#f59e0b;
+    }
+
+    .completed{
+      background:#16a34a;
+    }
+
+    .actions{
+      margin-top:15px;
+      display:flex;
+      gap:10px;
+    }
+
+    .actions button{
+      flex:1;
+      border:none;
+      padding:10px;
+      border-radius:8px;
+      cursor:pointer;
+      color:white;
+    }
+
+    .edit-btn{
+      background:#2563eb;
+    }
+
+    .delete-btn{
+      background:#dc2626;
+    }
+
+    @media(max-width:600px){
+      header{
+        flex-direction:column;
+        gap:10px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- LOGIN / REGISTER -->
+  <div id="authSection" class="auth-box">
+    <h2 id="authTitle">Login</h2>
+
+    <input type="text" id="username" placeholder="Username" />
+    <input type="password" id="password" placeholder="Password" />
+
+    <button onclick="handleAuth()">Login</button>
+
+    <div class="toggle" onclick="toggleAuth()">
+      Don't have an account? Register
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appSection" class="hidden container">
+
+    <header>
+      <h1>Task Management Dashboard</h1>
+      <button onclick="logout()">Logout</button>
+    </header>
+
+    <!-- TASK FORM -->
+    <div class="task-form">
+      <h2 id="formTitle">Add New Task</h2>
+
+      <input type="text" id="taskTitle" placeholder="Task Title" />
+
+      <textarea id="taskDesc" rows="4" placeholder="Task Description"></textarea>
+
+      <select id="taskStatus">
+        <option value="Pending">Pending</option>
+        <option value="Completed">Completed</option>
+      </select>
+
+      <button onclick="saveTask()">Save Task</button>
+    </div>
+
+    <!-- TASKS -->
+    <div class="task-grid" id="taskContainer"></div>
+  </div>
+
+<script>
+
+  // =========================
+  // AUTHENTICATION
+  // =========================
+
+  let isLogin = true;
+  let currentUser = null;
+  let editTaskId = null;
+
+  function toggleAuth(){
+    isLogin = !isLogin;
+
+    document.getElementById("authTitle").innerText =
+      isLogin ? "Login" : "Register";
+
+    document.querySelector(".auth-box button").innerText =
+      isLogin ? "Login" : "Register";
+
+    document.querySelector(".toggle").innerText =
+      isLogin
+      ? "Don't have an account? Register"
+      : "Already have an account? Login";
+  }
+
+  function handleAuth(){
+
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value.trim();
+
+    if(!username || !password){
+      alert("Please fill all fields");
+      return;
+    }
+
+    let users = JSON.parse(localStorage.getItem("users")) || [];
+
+    if(isLogin){
+
+      const user = users.find(
+        u => u.username === username && u.password === password
+      );
+
+      if(user){
+        currentUser = username;
+        localStorage.setItem("currentUser", username);
+
+        showApp();
+      } else {
+        alert("Invalid credentials");
+      }
+
+    } else {
+
+      const exists = users.find(u => u.username === username);
+
+      if(exists){
+        alert("User already exists");
+        return;
+      }
+
+      users.push({ username, password });
+
+      localStorage.setItem("users", JSON.stringify(users));
+
+      alert("Registration successful!");
+
+      toggleAuth();
+    }
+  }
+
+  function logout(){
+    localStorage.removeItem("currentUser");
+    location.reload();
+  }
+
+  // =========================
+  // TASK CRUD
+  // =========================
+
+  function getTasks(){
+    return JSON.parse(localStorage.getItem("tasks_" + currentUser)) || [];
+  }
+
+  function saveTasks(tasks){
+    localStorage.setItem(
+      "tasks_" + currentUser,
+      JSON.stringify(tasks)
+    );
+  }
+
+  function saveTask(){
+
+    const title = document.getElementById("taskTitle").value.trim();
+    const desc = document.getElementById("taskDesc").value.trim();
+    const status = document.getElementById("taskStatus").value;
+
+    if(!title || !desc){
+      alert("Please fill all fields");
+      return;
+    }
+
+    let tasks = getTasks();
+
+    if(editTaskId){
+
+      tasks = tasks.map(task => {
+        if(task.id === editTaskId){
+          return {
+            ...task,
+            title,
+            desc,
+            status
+          };
+        }
+        return task;
+      });
+
+      editTaskId = null;
+
+      document.getElementById("formTitle").innerText =
+        "Add New Task";
+
+    } else {
+
+      const task = {
+        id: Date.now(),
+        title,
+        desc,
+        status
+      };
+
+      tasks.push(task);
+    }
+
+    saveTasks(tasks);
+
+    clearForm();
+    renderTasks();
+  }
+
+  function renderTasks(){
+
+    const taskContainer =
+      document.getElementById("taskContainer");
+
+    const tasks = getTasks();
+
+    taskContainer.innerHTML = "";
+
+    if(tasks.length === 0){
+      taskContainer.innerHTML =
+        "<p>No tasks available</p>";
+      return;
+    }
+
+    tasks.forEach(task => {
+
+      const card = document.createElement("div");
+      card.className = "task-card";
+
+      card.innerHTML = `
+        <span class="badge ${
+          task.status === "Completed"
+          ? "completed"
+          : "pending"
+        }">
+          ${task.status}
+        </span>
+
+        <h3>${task.title}</h3>
+
+        <p>${task.desc}</p>
+
+        <div class="actions">
+          <button class="edit-btn"
+            onclick="editTask(${task.id})">
+            Edit
+          </button>
+
+          <button class="delete-btn"
+            onclick="deleteTask(${task.id})">
+            Delete
+          </button>
+        </div>
+      `;
+
+      taskContainer.appendChild(card);
+    });
+  }
+
+  function editTask(id){
+
+    const tasks = getTasks();
+
+    const task = tasks.find(t => t.id === id);
+
+    document.getElementById("taskTitle").value =
+      task.title;
+
+    document.getElementById("taskDesc").value =
+      task.desc;
+
+    document.getElementById("taskStatus").value =
+      task.status;
+
+    editTaskId = id;
+
+    document.getElementById("formTitle").innerText =
+      "Update Task";
+  }
+
+  function deleteTask(id){
+
+    let tasks = getTasks();
+
+    tasks = tasks.filter(task => task.id !== id);
+
+    saveTasks(tasks);
+
+    renderTasks();
+  }
+
+  function clearForm(){
+
+    document.getElementById("taskTitle").value = "";
+    document.getElementById("taskDesc").value = "";
+    document.getElementById("taskStatus").value = "Pending";
+  }
+
+  // =========================
+  // APP INIT
+  // =========================
+
+  function showApp(){
+
+    document.getElementById("authSection")
+      .classList.add("hidden");
+
+    document.getElementById("appSection")
+      .classList.remove("hidden");
+
+    renderTasks();
+  }
+
+  // Auto Login
+  const savedUser = localStorage.getItem("currentUser");
+
+  if(savedUser){
+    currentUser = savedUser;
+    showApp();
+  }
+
+  // =========================
+  // REAL-TIME UPDATE
+  // (Sync across tabs)
+  // =========================
+
+  window.addEventListener("storage", () => {
+    if(currentUser){
+      renderTasks();
+    }
+  });
+
+</script>
+
+</body>
+</html>
